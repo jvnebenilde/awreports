@@ -34,11 +34,23 @@
   <div class="chart-canvas-wrap"><canvas id="salesTerritoryBar"></canvas></div>
 </div>
 <div class="chart-card">
-  <h4>Sales by Territory & Region</h4>
+  <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:.5rem; margin-bottom:.75rem;">
+    <h4 style="margin:0; border:none; padding:0;">Sales by Territory & Region</h4>
+    <select id="territoryRegionChartType" class="no-print" style="padding:.25rem .5rem; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); font-size:.85rem;">
+      <option value="pie" selected>Pie Chart</option>
+      <option value="bar">Bar Chart</option>
+    </select>
+  </div>
   <div class="chart-canvas-wrap"><canvas id="salesTerritoryRegionPie"></canvas></div>
 </div>
 <div class="chart-card">
-  <h4>Sales by Category & Subcategory</h4>
+  <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:.5rem; margin-bottom:.75rem;">
+    <h4 style="margin:0; border:none; padding:0;">Sales by Category & Subcategory</h4>
+    <select id="categoryChartType" class="no-print" style="padding:.25rem .5rem; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); font-size:.85rem;">
+      <option value="pie" selected>Pie Chart</option>
+      <option value="bar">Bar Chart</option>
+    </select>
+  </div>
   <div class="chart-canvas-wrap"><canvas id="salesCategoryPie"></canvas></div>
 </div>
 {% endblock %}
@@ -54,6 +66,11 @@ if (mData) {
     data: {
       labels: mData.labels,
       datasets: [{ label: "Sales ($)", data: mData.datasets[0].data, borderColor: "#2563eb", backgroundColor: "rgba(37,99,235,0.12)", fill: true, tension: 0.25 }]
+    },
+    options: {
+      plugins: {
+        yearDivider: { enabled: true }
+      }
     }
   });
 }
@@ -70,42 +87,120 @@ if (tBar) {
   });
 }
 
+// Helper to append percentages to legend labels and tooltips
+function buildPieLabels(labels, values) {
+  const total = values.reduce((sum, v) => sum + v, 0) || 1;
+  return labels.map((lbl, i) => {
+    const pct = ((values[i] / total) * 100).toFixed(1);
+    return `${lbl} (${pct}%)`;
+  });
+}
+
+function currencyTooltipCallback(ctx) {
+  const val = ctx.parsed.y !== undefined ? ctx.parsed.y : ctx.parsed;
+  const dataset = ctx.dataset.data;
+  const total = dataset.reduce((sum, v) => sum + v, 0) || 1;
+  const pct = ((val / total) * 100).toFixed(1);
+  return ` $${Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${pct}%)`;
+}
+
+// 3. Sales by Territory & Region (Pie / Bar Toggle)
 const tPie = window.CHART_DATA_MAP["salesTerritoryRegionPie"];
-if (tPie) {
-  window.registerChart("salesTerritoryRegionPie", {
-    type: "pie",
+let territoryRegionChartInstance = null;
+
+function renderTerritoryRegionChart(chartType) {
+  if (!tPie) return;
+
+  if (territoryRegionChartInstance) {
+    const idx = window.REPORT_CHARTS.indexOf(territoryRegionChartInstance);
+    if (idx !== -1) window.REPORT_CHARTS.splice(idx, 1);
+    territoryRegionChartInstance.destroy();
+  }
+
+  const isPie = chartType === "pie";
+  const values = tPie.datasets[0].data;
+
+  territoryRegionChartInstance = window.registerChart("salesTerritoryRegionPie", {
+    type: chartType,
     data: {
-      labels: tPie.labels,
-      datasets: [{ data: tPie.datasets[0].data, backgroundColor: palette }]
+      labels: isPie ? buildPieLabels(tPie.labels, values) : tPie.labels,
+      datasets: [{
+        label: "Sales ($)",
+        data: values,
+        backgroundColor: isPie ? palette : "#2563eb"
+      }]
     },
     options: {
       plugins: {
         legend: {
+          display: isPie,
           position: "right",
           labels: { boxWidth: 12, font: { size: 12 } }
+        },
+        tooltip: {
+          callbacks: { label: currencyTooltipCallback }
         }
+      },
+      scales: isPie ? {} : {
+        y: { beginAtZero: true }
       }
     }
   });
 }
 
+renderTerritoryRegionChart("pie");
+document.getElementById("territoryRegionChartType")?.addEventListener("change", (e) => {
+  renderTerritoryRegionChart(e.target.value);
+});
+
+// 4. Sales by Category & Subcategory (Pie / Bar Toggle)
 const cPie = window.CHART_DATA_MAP["salesCategoryPie"];
-if (cPie) {
-  window.registerChart("salesCategoryPie", {
-    type: "pie",
+let categoryChartInstance = null;
+
+function renderCategoryChart(chartType) {
+  if (!cPie) return;
+
+  if (categoryChartInstance) {
+    const idx = window.REPORT_CHARTS.indexOf(categoryChartInstance);
+    if (idx !== -1) window.REPORT_CHARTS.splice(idx, 1);
+    categoryChartInstance.destroy();
+  }
+
+  const isPie = chartType === "pie";
+  const topLabels = cPie.labels.slice(0, 10);
+  const topValues = cPie.datasets[0].data.slice(0, 10);
+
+  categoryChartInstance = window.registerChart("salesCategoryPie", {
+    type: chartType,
     data: {
-      labels: cPie.labels.slice(0, 10),
-      datasets: [{ data: cPie.datasets[0].data.slice(0, 10), backgroundColor: palette }]
+      labels: isPie ? buildPieLabels(topLabels, topValues) : topLabels,
+      datasets: [{
+        label: "Sales ($)",
+        data: topValues,
+        backgroundColor: isPie ? palette : "#10b981"
+      }]
     },
     options: {
       plugins: {
         legend: {
+          display: isPie,
           position: "right",
           labels: { boxWidth: 12, font: { size: 12 } }
+        },
+        tooltip: {
+          callbacks: { label: currencyTooltipCallback }
         }
+      },
+      scales: isPie ? {} : {
+        y: { beginAtZero: true }
       }
     }
   });
 }
+
+renderCategoryChart("pie");
+document.getElementById("categoryChartType")?.addEventListener("change", (e) => {
+  renderCategoryChart(e.target.value);
+});
 </script>
 {% endblock %}

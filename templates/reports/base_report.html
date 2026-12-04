@@ -160,6 +160,67 @@ $(document).ready(function () {
   });
 });
 
+// Custom Chart.js plugin: draws a year-labeled vertical line at every January ("YYYY-01") point
+const yearDividerPlugin = {
+  id: "yearDivider",
+  beforeDatasetsDraw(chart, args, options) {
+    if (!options || !options.enabled) return;
+
+    const { ctx, chartArea, scales } = chart;
+    const xScale = scales.x;
+    const labels = chart.data.labels || [];
+    if (!xScale || !chartArea) return;
+
+    const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const lineColor = options.lineColor || (isDark ? "rgba(148, 163, 184, 0.45)" : "rgba(71, 85, 105, 0.45)");
+    const textColor = options.textColor || (isDark ? "#cbd5e1" : "#334155");
+    const badgeBg   = options.badgeBg   || (isDark ? "rgba(30, 41, 59, 0.85)" : "rgba(241, 245, 249, 0.9)");
+
+    ctx.save();
+
+    labels.forEach((rawLabel, idx) => {
+      const label = String(rawLabel);
+      if (!/^\d{4}-01$/.test(label)) return;
+
+      const x = xScale.getPixelForValue(idx);
+      if (x < chartArea.left || x > chartArea.right) return;
+
+      const yearText = label.slice(0, 4);
+
+      // 1. Vertical dashed line
+      ctx.beginPath();
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = lineColor;
+      ctx.moveTo(x, chartArea.top);
+      ctx.lineTo(x, chartArea.bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 2. Year label pill near top-right of the line
+      ctx.font = "600 11px system-ui, -apple-system, sans-serif";
+      const textWidth = ctx.measureText(yearText).width;
+      const padX = 5;
+      const boxW = textWidth + padX * 2;
+      const boxH = 18;
+      // Keep badge inside right edge if January is near the end of the axis
+      const boxX = (x + 4 + boxW > chartArea.right) ? (x - boxW - 4) : (x + 4);
+      const boxY = chartArea.top + 6;
+
+      ctx.fillStyle = badgeBg;
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+
+      ctx.fillStyle = textColor;
+      ctx.textBaseline = "middle";
+      ctx.fillText(yearText, boxX + padX, boxY + boxH / 2);
+    });
+
+    ctx.restore();
+  }
+};
+
+Chart.register(yearDividerPlugin);
+
 // 3. Helper for module templates to create Chart.js charts
 window.registerChart = function(canvasId, config) {
   const el = document.getElementById(canvasId);

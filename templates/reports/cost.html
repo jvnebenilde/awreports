@@ -48,6 +48,11 @@ if (ctData) {
     data: {
       labels: ctData.labels,
       datasets: [{ label: "Monthly COGS ($)", data: ctData.datasets[0].data, borderColor: "#dc2626", backgroundColor: "rgba(220,38,38,0.12)", fill: true, tension: 0.25 }]
+    },
+    options: {
+      plugins: {
+        yearDivider: { enabled: true }
+      }
     }
   });
 }

@@ -54,11 +54,15 @@ if (nrData) {
 
 const typeData = window.CHART_DATA_MAP["custTypePieChart"];
 if (typeData) {
+  const vals = typeData.datasets[0].data;
+  const total = vals.reduce((sum, v) => sum + v, 0) || 1;
+  const pctLabels = typeData.labels.map((lbl, i) => `${lbl} (${((vals[i] / total) * 100).toFixed(1)}%)`);
+
   window.registerChart("custTypePieChart", {
     type: "doughnut",
     data: {
-      labels: typeData.labels,
-      datasets: [{ data: typeData.datasets[0].data, backgroundColor: ["#6366f1", "#f59e0b"] }]
+      labels: pctLabels,
+      datasets: [{ data: vals, backgroundColor: ["#6366f1", "#f59e0b"] }]
     },
     options: {
       plugins: {

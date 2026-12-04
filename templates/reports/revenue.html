@@ -51,6 +51,11 @@ if (rpData) {
         { label: "Revenue ($)", data: rpData.datasets[0].data, borderColor: "#2563eb", tension: 0.25 },
         { label: "Profit ($)", data: rpData.datasets[1].data, borderColor: "#16a34a", tension: 0.25 }
       ]
+    },
+    options: {
+      plugins: {
+        yearDivider: { enabled: true }
+      }
     }
   });
 }
